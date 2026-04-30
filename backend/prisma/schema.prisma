@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+
+
+
+
+
+model User {
+  id           Int          @id @default(autoincrement())
+  email        String       @unique
+  passwordHash String
+  displayName  String
+  role         String    @default("USER")
+  createdAt    DateTime     @default(now())
+  teamsLed     Team[]       @relation("CaptainTeams")
+  memberships  TeamMember[]
+  auditLogs    AuditLog[]
+}
+
+model Team {
+  id          Int             @id @default(autoincrement())
+  name        String          @unique
+  captainId   Int
+  captain     User            @relation("CaptainTeams", fields: [captainId], references: [id])
+  createdAt   DateTime        @default(now())
+  members     TeamMember[]
+  tournaments TournamentTeam[]
+}
+
+model TeamMember {
+  id       Int    @id @default(autoincrement())
+  teamId    Int
+  userId    Int
+  isCaptain Boolean @default(false)
+  team      Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, userId])
+}
+
+model Tournament {
+  id            Int              @id @default(autoincrement())
+  title         String
+  game          String
+  description   String
+  maxTeams      Int
+  status        String @default("DRAFT")
+  createdById   Int
+  createdByName String
+  startsAt      DateTime
+  createdAt     DateTime         @default(now())
+  teams         TournamentTeam[]
+  matches       Match[]
+}
+
+model TournamentTeam {
+  id           Int    @id @default(autoincrement())
+  tournamentId Int
+  teamId       Int
+  seed         Int?
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  team         Team       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, teamId])
+}
+
+model Match {
+  id              Int         @id @default(autoincrement())
+  tournamentId    Int
+  round           Int
+  bracketIndex    Int
+  status          String @default("PENDING")
+  teamAId         Int?
+  teamBId         Int?
+  winnerTeamId    Int?
+  sourceMatchAId  Int?
+  sourceMatchBId  Int?
+  reportedScore   String?
+  tournament      Tournament  @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@index([tournamentId, round])
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  actorId    Int
+  action     String
+  entityType String
+  entityId   Int
+  payload    String?
+  createdAt  DateTime @default(now())
+  actor      User     @relation(fields: [actorId], references: [id], onDelete: Cascade)
+}
